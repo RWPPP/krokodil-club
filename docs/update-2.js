@@ -3,7 +3,7 @@ function u2El(tag,text,cls){return adminEl(tag,text,cls)}
 function u2Button(text,fn,cls='small secondary'){const b=adminButton(text,fn,cls);b.disabled=u2.pending;return b}
 function u2BookingMessage(text){const el=document.getElementById('u2BookingStatus');if(el)el.textContent=text}
 function u2DrumsAllowed(){const next=portalData?.studentCard?.nextDrumMonday;return !next||selectedMonday()>=next}
-function renderU2Selection(){const el=document.getElementById('u2Selection');if(!el)return;const inst=document.getElementById('instrument').value;el.textContent=!inst?'Выберите инструмент и время':!selected.length?'Выберите время ниже':inst==='drums'?'Подходящих вариантов: '+selected.length:drumSlotLabel(selected[0],selectedMonday())}
+function renderU2Selection(){const el=document.getElementById('u2Selection');if(!el)return;const inst=document.getElementById('instrument').value;el.textContent=!inst?'Выберите инструмент и время':!selected.length?'Выберите время ниже':inst==='drums'&&!rehearsalsActive()?'Подходящих вариантов: '+selected.length:drumSlotLabel(selected[0],selectedMonday())}
 function renderU2WeekNav(){
  const current=currentBookingMonday(),chosen=selectedMonday(),offset=Math.round((Date.parse(chosen)-Date.parse(current))/(7*86400000));
  let nav=document.getElementById('u2WeekNav');if(!nav){const legacy=document.getElementById('studentWeek0')?.parentElement;if(!legacy)return;legacy.hidden=true;nav=u2El('div',undefined,'u2-week-nav');nav.id='u2WeekNav';nav.setAttribute('aria-label','Выбор недели');legacy.after(nav)}

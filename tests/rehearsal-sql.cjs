@@ -1,0 +1,74 @@
+// Run with PGlite installed. Against a disposable DB, not the club's database.
+const {PGlite}=require('@electric-sql/pglite');
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+(async()=>{
+ const pg=new PGlite();
+ try{
+ await pg.exec(`
+ create role anon; create role authenticated;
+ create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('club.test_uid',true),'')::uuid$$;
+ create table auth.users(id uuid primary key);
+ create table club_admins(user_id uuid);
+ create table club_vk_identities(user_id uuid, display_name text);
+ create table club_settings(id boolean default true,first_monday date,maintenance_mode text default 'off');
+ create table club_slots(parity text,day integer,time text,kind text);
+ create table club_attendance(booking_id uuid);
+ create table club_bookings(id uuid primary key default gen_random_uuid(),user_id uuid,name text,instrument text,own boolean,monday date,preferences text[],slot_id text,status text,manual_locked boolean,revision integer default 1);
+ create function club_next_drum_week(uuid,text default null) returns date language sql as $$select null::date$$;
+ create function club_student_card(uuid,integer) returns jsonb language sql as $$select '{"bookings":[]}'::jsonb$$;
+ create function club_portal(text,jsonb) returns jsonb language sql as $$select '{}'::jsonb$$;
+ create function club_api(action text,payload jsonb default '{}') returns jsonb language sql as $$select jsonb_build_object('monday',payload->>'monday','original',action)$$;
+ insert into club_settings(first_monday) values(date_trunc('week',now() at time zone 'Europe/Moscow')::date);
+ insert into club_slots values('even',0,'17:10–18:40','drums'),('even',1,'17:10–18:40','drums'),('even',2,'17:10–18:40','guitar');
+ `);
+ for(const f of ['20261102085356_booking_cancellations.sql','20261102090958_cancel_day_bookings.sql','20261207033000_self_service_rehearsals.sql'])
+  await pg.exec(readFileSync('supabase/migrations/'+f,'utf8'));
+ const ids=Array.from({length:4},(_,i)=>'00000000-0000-0000-0000-00000000000'+(i+1));
+ for(const id of ids)await pg.query('insert into auth.users values($1)',[id]);
+ await pg.query('insert into club_admins values($1)',[ids[0]]);
+ await pg.query("insert into club_vk_identities values ($1,'Дима'),($2,'Маша')",[ids[1],ids[2]]);
+ const monday=(await pg.query('select (first_monday+7)::text as d from club_settings')).rows[0].d;
+ const code='0123456789abcdef01234567',slotId='even-0-17101840';
+ const who=id=>pg.query("select set_config('club.test_uid',$1,false)",[id]);
+ const rpc=async(action,props={})=>(await pg.query('select club_api($1,$2) value',[action,{monday,...props}])).rows[0].value;
+ const book=props=>rpc('rehearsal_book',{slotId,instrument:'drums',name:'Чужое имя',...props});
+ await pg.exec('set role authenticated');
+ await who(ids[0]);
+ assert.equal((await rpc('snapshot')).rehearsal.enabled,false);
+ await assert.rejects(rpc('rehearsal_config',{enabled:true}),/код клуба/);
+ await rpc('rehearsal_config',{enabled:true,invite:code});
+ await who(ids[3]);
+ assert.equal((await rpc('snapshot')).rehearsal.roster,undefined);
+ await assert.rejects(rpc('rehearsal_join',{invite:code}),/через ВК/);
+ await assert.rejects(rpc('rehearsal_config',{enabled:false}),/администратора/);
+ await assert.rejects(pg.query('select * from club_rehearsal.members'),/permission denied/);
+ await assert.rejects(pg.query("select club_api_before_rehearsals('snapshot','{}')"),/permission denied/);
+ await who(ids[1]);
+ assert.equal((await rpc('snapshot')).rehearsal.roster,undefined);
+ await assert.rejects(book(),/коду клуба/);
+ await assert.rejects(rpc('rehearsal_join',{invite:'000000000000000000000000'}),/не подошёл/);
+ assert.equal((await rpc('rehearsal_join',{invite:code})).rehearsal.member,true);
+ await assert.rejects(book({slotId:'even-2-17101840'}),/подходящее/);
+ assert.equal((await book()).rehearsal.roster[0].name,'Дима');
+ await assert.rejects(book({slotId:'even-1-17101840'}),/уже есть/);
+ await who(ids[2]);
+ assert.equal((await rpc('snapshot')).rehearsal.roster,undefined);
+ assert.deepEqual((await rpc('rehearsal_join',{invite:code})).rehearsal.roster,[{slotId,instrument:'drums',name:'Дима'}]);
+ await assert.rejects(book(),/уже занято/);
+ await pg.exec('reset role');
+ const {id,manual_locked,status}=(await pg.query('select * from club_bookings')).rows[0];
+ assert.equal(manual_locked,true);assert.equal(status,'assigned');
+ await pg.exec('set role authenticated');
+ await assert.rejects(rpc('cancel',{id,revision:1}),/чужую запись/);
+ await who(ids[1]);
+ assert.deepEqual((await rpc('cancel',{id,revision:1})).rehearsal.roster,[]);
+ await who(ids[2]);
+ assert.equal((await book()).rehearsal.roster[0].name,'Маша');
+ assert.equal((await book({instrument:'acoustic'})).original,'submit');
+ await who(ids[0]);await rpc('rehearsal_config',{enabled:false});
+ assert.equal((await rpc('snapshot')).rehearsal.roster,undefined);
+ console.log('OK: PostgreSQL rehearsal migration, permissions, booking, capacity, cancellation and fallback');
+ }finally{await pg.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

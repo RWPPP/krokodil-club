@@ -22,7 +22,7 @@ export default async function handler(req){
  const headers={'Content-Type':'application/json',apikey:PUBLIC_KEY};
  const authorization=req.headers.get('authorization');
  if(authorization){if(!authorization.startsWith('Bearer ')||authorization.length>8192)return response(400,'Неверная сессия');headers.Authorization=authorization}
- if(emergency&&path==='/rest/v1/rpc/club_api'&&parsed.action==='submit'){
+ if(emergency&&path==='/rest/v1/rpc/club_api'&&['submit','rehearsal_book'].includes(parsed.action)){
   try{const check=await fetch(UPSTREAM+'/rest/v1/rpc/club_portal',{method:'POST',headers,body:JSON.stringify({action:'snapshot',payload:{}}),redirect:'error',signal:AbortSignal.timeout(10000)});const identity=await check.json();if(!check.ok||identity.admin!==true)return response(503,'Идут технические работы. Запись временно закрыта')}catch{return response(503,'Идут технические работы. Запись временно закрыта')}
  }
  try{

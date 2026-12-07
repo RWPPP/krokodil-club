@@ -28,3 +28,4 @@ svg [fill="#2ed3b0"]{fill:var(--theme-teal)}svg [stop-color="#2ed3b0"]{stop-colo
 svg [fill="#22c05b"]{fill:var(--theme-accent)}svg [stop-color="#22c05b"]{stop-color:var(--theme-accent)}
 svg [fill="#f4301e"]{fill:var(--theme-danger)}svg [stop-color="#f4301e"]{stop-color:var(--theme-danger)}
 svg [fill="#f6f1e6"]{fill:var(--theme-text)}svg [stop-color="#f6f1e6"]{stop-color:var(--theme-text)}
+.rehearsal-detail{overflow-wrap:anywhere}

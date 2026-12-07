@@ -112,7 +112,7 @@ td{color:var(--text)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
-<link rel="stylesheet" href="./v2.css?render=1">
+<link rel="stylesheet" href="./v2.css?update=3-rehearsals">
 <style>
 body.site-loading{overflow:hidden}body.site-loading>.wrap{visibility:hidden}#siteLoader{position:fixed;inset:0;z-index:9999;background:#141414;color:#f6f1e6;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:Onest,Segoe UI,system-ui,sans-serif}.loading-content{max-width:480px}.loading-ring{width:72px;height:72px;border:8px solid #174d2b;border-top-color:#22c05b;border-right-color:#22c05b;border-radius:50%;margin:0 auto 32px;animation:loading-spin 1s linear infinite}.loading-title{font-size:clamp(26px,5vw,38px);font-weight:800;line-height:1.25;margin:0 0 16px}.loading-subtitle{color:#aaa99f;font-size:16px;margin:0}.loading-guitar{width:38px;height:38px;color:#22c05b;margin:24px auto 0;display:block}#loadingRetry{margin:24px auto 0;background:#22c05b;color:#0a0a0a;padding:12px 22px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}#siteLoader.loading-error .loading-ring{animation:none}@keyframes loading-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.loading-ring{animation-duration:3s}}
 </style><link rel="stylesheet" href="./drums.css?v=1">
@@ -161,6 +161,7 @@ body.site-loading{overflow:hidden}body.site-loading>.wrap{visibility:hidden}#sit
    <label class="checkline" id="ownWrap"><input id="own" type="checkbox" onchange="renderSlots()"> У меня есть свой инструмент</label>
    <div id="guitarHint" class="hint">Клубные инструменты: 2 акустические, 3 электрогитары и 1 бас-гитара. Администратор может разрешить дополнительные места.</div>
    <div id="drumHint" class="hint hidden">Отметь все слоты, когда ты теоретически можешь прийти. Сначала система распределит учеников с наименьшим числом вариантов.</div>
+   <form id="rehearsalJoin" onsubmit="joinRehearsals(event)" hidden><p class="hint" id="rehearsalJoinHint"></p><div id="rehearsalJoinFields" hidden><div class="field"><label for="rehearsalInvite">Код клуба</label><input id="rehearsalInvite" maxlength="24" autocomplete="off" required></div><button type="submit" class="small secondary">Открыть расписание клуба</button></div></form>
    <p id="bookingWindowNotice" role="status"></p>
    <p class="sub" style="margin:12px 0 0"><span id="connectionStatus" role="status">Подключение к клубу…</span><div id="myBookings" class="hint"></div></p>
   </section>
@@ -183,17 +184,19 @@ body.site-loading{overflow:hidden}body.site-loading>.wrap{visibility:hidden}#sit
   <details class="panel admin-requests-panel" id="adminRequestsPanel" open><summary class="admin-requests-summary"><h3>Заявки учеников</h3><span class="admin-collapse-hint"><span class="admin-collapse-open">Свернуть заявки</span><span class="admin-collapse-closed">Развернуть заявки</span><span class="admin-collapse-arrow" aria-hidden="true"></span></span></summary><div class="admin-requests-body"><div class="admin-requests-actions"><button class="small secondary" onclick="autoAssignDrums()">Распределить барабаны</button><label>День отмены<input id="cancelDayDate" type="date" aria-label="День отмены записей"></label><button class="small danger" onclick="cancelBookingsForDay()">Отменить весь день без потери огонька</button></div><p class="sub">Распределение относится к выбранной сверху неделе и сначала показывает предпросмотр. Для старых заявок выберите «Все недели и архив». Доступность ученика раскрывается в его карточке.</p><div class="admin-filters"><label>Инструменты<select id="requestInstrument" onchange="setAdminRequestFilter('instrument',this.value)"><option value="all">Все</option><option value="drums">Барабаны</option><option value="guitars">Все гитары</option></select></label><label>Занятия<select id="requestPeriod" onchange="setAdminRequestFilter('period',this.value)"><option value="future">Будущие и текущие</option><option value="past">Прошедшие</option><option value="all">Все</option></select></label><label>Недели<select id="requestScope" onchange="setAdminRequestFilter('scope',this.value)"><option value="selected">Выбранная неделя</option><option value="all">Все недели и архив (90 дней)</option></select></label><label>Поиск по имени<input id="requestSearch" type="search" placeholder="Имя ученика" oninput="setAdminRequestFilter('search',this.value)"></label></div><p id="requestCount" class="sub" role="status"></p><div id="requests" class="list"></div><div id="requestsPager" class="admin-pager"></div></div></details>
   <details class="panel admin-requests-panel" id="adminCapacityPanel"><summary class="admin-requests-summary"><h3>Настройка вместимости</h3><span class="admin-collapse-hint"><span class="admin-collapse-open">Свернуть</span><span class="admin-collapse-closed">Настроить</span><span class="admin-collapse-arrow" aria-hidden="true"></span></span></summary><div class="admin-requests-body"><p class="sub">Базовое число клубных инструментов и дополнительные места для конкретного слота.</p><div id="capacityControls"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px"><button class="secondary" onclick="exportData()">Экспорт JSON</button></div></div></details>
  </div>
+ <form id="rehearsalSettings" class="panel" style="margin-top:16px" oninput="this.dataset.dirty='true'" onsubmit="saveRehearsalSettings(event)" hidden><h3>Самостоятельные репетиции</h3><p class="sub">В режиме репетиций участники занимают свободное время без подтверждения. Имена доступны только участникам после входа через ВК и ввода общего кода клуба.</p><label class="checkline"><input id="rehearsalEnabled" type="checkbox"> Включить самостоятельные репетиции</label><div class="field"><label for="rehearsalNewInvite">Новый код клуба</label><input id="rehearsalNewInvite" readonly autocomplete="off"></div><div class="u2-actions"><button type="button" class="small secondary" onclick="generateRehearsalInvite()">Сгенерировать код</button><button type="submit" class="small">Сохранить</button></div><p class="sub" role="status" id="rehearsalSettingsStatus"></p></form>
  <section class="panel" style="margin-top:16px"><div class="sectionhead"><h3>Сводка расписания</h3><span class="tag" id="adminWeekLabel">Нечётная неделя</span></div><div class="tablewrap"><table><thead><tr><th>День</th><th>Время</th><th>Занятие</th><th>Запись</th><th>Действие</th></tr></thead><tbody id="adminSchedule"></tbody></table></div></section>
 </div><div id="adminAttendanceTab" role="tabpanel" aria-labelledby="adminTabAttendance" hidden><section id="attendanceEditor" class="panel hidden" style="margin-top:18px"><h3>Посещения</h3><p class="sub">Отмечай только состоявшиеся занятия. Два занятия в один день добавляют один день к серии.</p><div class="admin-filters"><label>Показать<select id="visitFilter" onchange="setAdminAttendanceFilter('state',this.value)"><option value="pending">Ждут отметки</option><option value="processed">Обработанные</option><option value="all">Все</option></select></label><label>Инструменты<select id="visitInstrument" onchange="setAdminAttendanceFilter('instrument',this.value)"><option value="all">Все</option><option value="drums">Барабаны</option><option value="guitars">Все гитары</option></select></label></div><p class="sub">Посещения за последние 90 дней. «Пропустил занятие» доступно после окончания; пропуск не засчитывается в огонёк.</p><div id="attendanceBookings"></div><div id="attendancePager" class="admin-pager"></div><div id="attendanceHistory" hidden></div></section>
 </div><div id="adminStudentsTab" role="tabpanel" aria-labelledby="adminTabStudents" hidden></div><div id="adminDesignTab" role="tabpanel" aria-labelledby="adminTabDesign" hidden><section id="themeEditor" class="panel hidden" style="margin-top:18px"><h3>Оформление сайта</h3><p class="sub">Меняй цвета и готовые картинки. Предпросмотр виден только тебе до применения.</p><p id="hexHelp" class="theme-note">Все цвета: HEX #RRGGBB, например #22C05B. PNG, JPEG, WebP — без сжатия и обрезки. Главная картинка: до 730 КБ; остальные: до 130 КБ.</p><div id="themeImages" class="theme-grid"></div><div id="themeColors"></div><div class="theme-grid"><div class="field"><label for="theme-font">Шрифт</label><select id="theme-font" onchange="previewTheme()"><option value="system">Основной</option><option value="serif">С засечками</option><option value="rounded">Мягкий</option></select></div><div class="field"><label for="theme-radius">Скругления, px</label><input id="theme-radius" type="number" min="0" max="40" onchange="previewTheme()"></div></div><div class="theme-actions"><button onclick="previewTheme()">Предпросмотр</button><button onclick="saveTheme()">Применить для всех</button><button class="secondary" onclick="cancelThemePreview()">Отменить предпросмотр</button><button class="secondary" onclick="portalAction('restore_theme',{})">Вернуть предыдущую тему</button></div><p id="themeStatus" class="theme-note" role="status"></p></section></div></div></section>
 <div class="footer"><span>Крокодил · Музыкальный клуб ЛТУ</span><b>Обучение на инструментах, игра в группах и многое другое!</b></div>
 </div>
-<script src="./v2.js?update=2.6-cancel-day"></script>
+<script src="./v2.js?update=3-rehearsals"></script>
 <script src="./drums.js?v=2"></script>
-<script src="./booking-weeks.js?update=2"></script>
+<script src="./booking-weeks.js?update=3-rehearsals"></script>
+<script src="./rehearsals.js?v=1"></script>
 <script src="./admin-v1.js?update=2.6-cancel-day"></script>
 <script src="./release-1.1.js?v=1"></script>
-<script src="./update-2.js?update=2.6-cancel-day"></script>
+<script src="./update-2.js?update=3-rehearsals"></script>
 <script>
 const DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
 const SHORT=['Пн','Вт','Ср','Чт','Пт','Сб'];
@@ -226,9 +229,39 @@ function getSlot(id){return slotsFor(week).find(s=>s.id===id)||slotsFor('odd').c
 function capacity(s,inst){return (BASE[inst]||1)+(db.extras[s.id+'|'+inst]||0)}
 function legacySetWeek(w){setWeek(w)}
 function instrumentChanged(){selected=[];const drums=document.getElementById('instrument').value==='drums';document.getElementById('ownWrap').classList.toggle('hidden',drums);document.getElementById('guitarHint').classList.toggle('hidden',drums);document.getElementById('drumHint').classList.toggle('hidden',!drums);document.getElementById('scheduleTitle').textContent=drums?'Когда ты можешь прийти?':'Выбирай время';document.getElementById('scheduleNote').textContent=drums?'Отметь все подходящие будущие слоты, даже занятые: при распределении возможны перестановки. Это предпочтения, не подтверждённая запись.':'Выбери один слот на неделю.';renderSlots()}
-function renderSlots(){const inst=document.getElementById('instrument').value,own=document.getElementById('own').checked,drums=inst==='drums';const root=document.getElementById('schedule');root.innerHTML='';if(!inst){root.textContent='Сначала выберите свой инструмент';updateBookingState();return}SCHEDULE[week].forEach((day,di)=>{let card=document.createElement('div');card.className='day';let head=document.createElement('div');head.className='dayhead';head.innerHTML=`<strong>${DAYS[di]}</strong><span>${SHORT[di]}</span>`;card.appendChild(head);day.forEach(([time,type])=>{let s={id:slotId(week,di,time),week,day:di,time,type};let el=document.createElement('div');el.className='slot';let typeLabel=type==='guitar'?'Гитарное занятие':'Барабаны';let valid=drums?type==='drums':type==='guitar';let key=drums?'drums':inst;let count=booked(s,key),cap=drums?1:capacity(s,key),isSelected=selected.includes(s.id);let full=!own&&!drums&&count>=cap;let drumTaken=booked(s,'drums')>0;if(drums&&drumTaken)full=true;
- el.innerHTML=`<div class="slottime">${time}</div><div class="slotname ${type}">${typeLabel}</div>`;let btn=document.createElement('button');btn.textContent=drums?(isSelected?'✓ Выбрано':(drumTaken?'Могу прийти · занято':'Могу прийти')):(isSelected?'✓ Выбрано':(full?'Мест нет':'Выбрать'));btn.disabled=!isBookingWeekOpen()||!valid||(!drums&&full&&!own)||(drums&&!!drumSlotInfo(s.id)?.past);btn.className=isSelected?'chosen':'';btn.onclick=()=>{if(drums){selected=isSelected?selected.filter(x=>x!==s.id):selected.concat(s.id)}else{selected=[s.id]}renderSlots()};el.appendChild(btn);
- let capText=type==='drums'?(drumTaken?(drums?'Занято · можно указать доступность':'Занято'):(drums?'1 место':'Занятие на барабанах')): (own?'Свой инструмент · место не занимает':`${count}/${cap} клубных мест занято`);let meta=document.createElement('div');meta.className='capacity';meta.textContent=capText;el.appendChild(meta);if(!valid){btn.disabled=true;btn.textContent='Другой инструмент'}card.appendChild(el)});root.appendChild(card)});document.getElementById('submitBtn').textContent=drums?'Отправить доступность':'Подтвердить запись';applyScheduleColors();updateBookingState();}
+function renderSlots(){
+ const inst=document.getElementById('instrument').value,own=document.getElementById('own').checked,drums=inst==='drums',direct=rehearsalsActive();
+ const root=document.getElementById('schedule');root.replaceChildren();
+ renderRehearsalAccess();
+ if(!inst&&!direct){root.textContent='Сначала выберите свой инструмент';updateBookingState();return}
+ SCHEDULE[week].forEach((day,di)=>{
+  const card=document.createElement('div');card.className='day';
+  const head=document.createElement('div');head.className='dayhead';head.innerHTML=`<strong>${DAYS[di]}</strong><span>${SHORT[di]}</span>`;card.append(head);
+  day.forEach(([time,type])=>{
+   const s={id:slotId(week,di,time),week,day:di,time,type},el=document.createElement('div');el.className='slot';
+   const typeLabel=type==='guitar'?(direct?'Гитары':'Гитарное занятие'):'Барабаны',valid=!!inst&&(drums?type==='drums':type==='guitar');
+   const count=booked(s,inst),cap=rehearsalCapacity(s,inst),isSelected=selected.includes(s.id),drumTaken=booked(s,'drums')>0;
+   const full=drums?drumTaken:(!own&&count>=cap);
+   el.innerHTML=`<div class="slottime">${time}</div><div class="slotname ${type}">${typeLabel}</div>`;
+   if(direct)drawRehearsalDetails(el,s);
+   if(inst){
+    const btn=document.createElement('button');
+    btn.textContent=!valid?'Другой инструмент':direct?(isSelected?'✓ Выбрано':full?'Мест нет':'Выбрать'):drums?(isSelected?'✓ Выбрано':drumTaken?'Могу прийти · занято':'Могу прийти'):(isSelected?'✓ Выбрано':full?'Мест нет':'Выбрать');
+    btn.disabled=!isBookingWeekOpen()||!valid||(!drums&&full)||(drums&&!!drumSlotInfo(s.id)?.past)||(direct&&(!canChooseRehearsal()||!onlineReady||full));
+    btn.className=isSelected?'chosen':'';
+    btn.onclick=()=>{selected=drums&&!direct?(isSelected?selected.filter(x=>x!==s.id):selected.concat(s.id)):[s.id];renderSlots()};
+    el.append(btn);
+   }
+   if(!direct){
+    const meta=document.createElement('div');meta.className='capacity';
+    meta.textContent=type==='drums'?(drumTaken?(drums?'Занято · можно указать доступность':'Занято'):(drums?'1 место':'Занятие на барабанах')):(own?'Свой инструмент · место не занимает':`${count}/${cap} клубных мест занято`);
+    el.append(meta);
+   }
+   card.append(el)
+  });root.append(card)
+ });
+ applyScheduleColors();updateBookingState();
+}
 function renderAdmin(){let bs=bookingsForWeek(week);let assigned=bs.filter(b=>b.status==='assigned'&&b.slotId),wait=bs.filter(b=>b.status==='waitlist'||b.status==='pending');document.getElementById('statBookings').textContent=assigned.length;document.getElementById('statDrums').textContent=assigned.filter(b=>b.instrument==='drums').length;document.getElementById('statWait').textContent=wait.length;
  let root=document.getElementById('requests');renderDrumsRequests(root,bs);
  let cc=document.getElementById('capacityControls');cc.innerHTML='';let gs=slotsFor(week).filter(s=>s.type==='guitar');gs.forEach(s=>{let row=document.createElement('div');row.className='person';row.style.marginTop='8px';let extras=Object.keys(BASE).map(inst=>`${INSTR[inst]}: +${db.extras[s.id+'|'+inst]||0}`).join(' · ');row.innerHTML=`<div><strong>${DAYS[s.day]} · ${s.time}</strong><small>${extras}</small></div><div class="person-actions">${Object.keys(BASE).map(inst=>`<button class="small secondary" onclick="addExtra('${s.id}','${inst}')">+ ${inst==='acoustic'?'ак.':inst==='electric'?'эл.':'бас'}</button>`).join('')}</div>`;cc.appendChild(row)});
@@ -284,7 +317,7 @@ function selectedMonday(){return viewedWeekMonday||shiftBookingDate(currentBooki
 function booked(s,inst){return Number(occupancy[s.id+'|'+inst]||0)}
 function bookingsForWeek(w){return w===week?db.bookings:[]}
 function applySnapshot(data){
- isAdmin=data.admin;if(data.maintenance&&!releaseMaintenance.emergency)releaseMaintenance=data.maintenance;FIRST_STUDY_MONDAY=data.firstMonday;week=weekParity(data.monday);db={bookings:data.bookings,extras:data.extras};occupancy=data.occupancy;onlineReady=true;
+ isAdmin=data.admin;rehearsalState=data.rehearsal||{};if(data.maintenance&&!releaseMaintenance.emergency)releaseMaintenance=data.maintenance;FIRST_STUDY_MONDAY=data.firstMonday;week=weekParity(data.monday);db={bookings:data.bookings,extras:data.extras};occupancy=data.occupancy;onlineReady=true;
  renderSlots();renderAdmin();refreshStudyWeek();
  document.getElementById('adminLogin').classList.toggle('hidden',isAdmin);
  document.getElementById('adminSession').classList.toggle('hidden',!isAdmin);
@@ -310,7 +343,7 @@ async function refreshDataOnce(){
 function setWeek(offset){
  if(!Number.isInteger(offset)||offset<0||offset>2)return;
  viewedWeekMonday=shiftBookingDate(currentBookingMonday(),offset*7);week=weekParity(viewedWeekMonday);selected=[];
- ++requestVersion;db={bookings:[],extras:{}};occupancy={};onlineReady=false;
+ ++requestVersion;db={bookings:[],extras:{}};occupancy={};rehearsalState={...rehearsalState,roster:[]};onlineReady=false;
  renderSlots();renderAdmin();refreshWeekControls();updateBookingState();if(authSession)refreshData();
 }
 function showView(v){for(const [view,tab,key] of [['studentView','studentTab','student'],['cabinetView','cabinetTab','cabinet'],['adminView','adminTab','admin']]){document.getElementById(view).classList.toggle('hidden',v!==key);document.getElementById(tab).classList.toggle('active',v===key)}if(v==='admin'||v==='cabinet')refreshData()}
@@ -319,7 +352,7 @@ async function mutate(action,payload){
  if(busy)return;if(!onlineReady){alert('Дождитесь подключения к базе');return}
  busy=true;document.getElementById('submitBtn').disabled=true;const monday=selectedMonday();++requestVersion;
  try{await ensureSession();const data=await request('/rest/v1/rpc/club_api',{action,payload:{...payload,monday}},authSession.access_token);selected=[];if(monday===selectedMonday()){applySnapshot(data);await loadPortal()}else await refreshData();return true}
- catch(e){if(action==='submit')u2BookingMessage('Сохранение не подтверждено: '+e.message+'. Обновите данные перед повторной отправкой.');else alert(e.message);await refreshData();return false}
+ catch(e){if(['submit','rehearsal_book'].includes(action))u2BookingMessage('Сохранение не подтверждено: '+e.message+'. Обновите данные перед повторной отправкой.');else alert(e.message);await refreshData();return false}
  finally{busy=false;updateBookingState()}
 }
 async function submitBooking(){
@@ -327,10 +360,12 @@ async function submitBooking(){
  if(releaseMaintenance.mode==='full'&&!isAdmin){alert('Идут технические работы. Запись временно закрыта');return}
  if(!isBookingWeekOpen()){updateBookingState();alert('Запись открыта только на две следующие недели. Текущая — для просмотра.');return}
  if(!portalData.profile&&!isAdmin){showCabinet();alert('Сначала войди через ВК');return}
+ if(!canChooseRehearsal()){u2BookingMessage('Введи код клуба, чтобы записаться.');return}
  const name=document.getElementById('name').value.trim(),instrument=document.getElementById('instrument').value;
  if(!name){alert('Введи имя');return}if(!selected.length){alert('Выбери время');return}
  u2BookingMessage('Проверяем и сохраняем заявку…');
- if(await mutate('submit',{name,instrument,own:instrument!=='drums'&&document.getElementById('own').checked,slotId:selected[0],preferences:selected.slice()}))u2BookingMessage(instrument==='drums'?'Заявка сохранена. Доступность отправлена администратору.':'Заявка сохранена. Запись подтверждена.');
+ const direct=rehearsalsActive();
+ if(await mutate(direct?'rehearsal_book':'submit',{name,instrument,own:instrument!=='drums'&&document.getElementById('own').checked,slotId:selected[0],preferences:selected.slice()}))u2BookingMessage(instrument==='drums'&&!direct?'Заявка сохранена. Доступность отправлена администратору.':'Запись подтверждена.');
 }
 async function addExtra(slotId,instrument){const amount=prompt('Количество дополнительных мест (0–20)',String((db.extras[slotId+'|'+instrument]||0)+1));if(amount===null)return;const n=Number(amount);if(!Number.isInteger(n)||n<0||n>20){alert('Введите целое число от 0 до 20');return}await mutate('extra',{slotId,instrument,amount:n})}
 async function cancelLesson(booking,preserveStreak=false){
@@ -345,7 +380,7 @@ async function legacyAssignOne(id){const b=db.bookings.find(x=>x.id===id);if(!b)
 async function loginAdmin(event){
  event.preventDefault();try{const s=await request('/auth/v1/token?grant_type=password',{email:document.getElementById('adminEmail').value.trim(),password:document.getElementById('adminPassword').value});rememberSession({...s,expires_at:Date.now()/1000+s.expires_in});document.getElementById('adminPassword').value='';await refreshData();if(!isAdmin)alert('Учётная запись не добавлена в список администраторов')}catch(e){alert(e.message)}
 }
-async function logoutAdmin(){try{if(authSession)await request('/auth/v1/logout',{},authSession.access_token)}catch(e){}authSession=null;isAdmin=false;portalData={profile:null,upcoming:[],visitDates:[],attendance:[],recentBookings:[],theme:savedTheme,admin:false};renderPortal(portalData);localStorage.removeItem(SESSION_KEY);showView('student');await refreshData()}
+async function logoutAdmin(){++requestVersion;rehearsalState={enabled:rehearsalsActive()};db={bookings:[],extras:{}};occupancy={};onlineReady=false;selected=[];isAdmin=false;renderSlots();renderAdmin();document.getElementById('myBookings').replaceChildren();const previousToken=authSession?.access_token;authSession=null;localStorage.removeItem(SESSION_KEY);isAdmin=false;portalData={profile:null,upcoming:[],visitDates:[],attendance:[],recentBookings:[],theme:savedTheme,admin:false};renderPortal(portalData);showView('student');try{if(previousToken)await request('/auth/v1/logout',{},previousToken)}catch(e){}await refreshData()}
 function exportData(){if(!isAdmin)return;const blob=new Blob([JSON.stringify({monday:selectedMonday(),...db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='krokodil-'+selectedMonday()+'.json';a.click();URL.revokeObjectURL(url)}
 try{authSession=JSON.parse(localStorage.getItem(SESSION_KEY))}catch(e){}
 instrumentChanged();refreshStudyWeek();applyTheme(DEFAULT_THEME);fillThemeForm(DEFAULT_THEME);if(new URLSearchParams(location.search).has('cabinet')){showView('cabinet');history.replaceState(null,'',location.pathname)}
