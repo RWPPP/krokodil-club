@@ -13,34 +13,17 @@ function drawRehearsalDetails(el,s){
   el.append(line);
  }
 }
-function renderRehearsalAccess(){
- const form=document.getElementById('rehearsalJoin');
- form.hidden=!rehearsalsActive()||rehearsalState.member;
- document.getElementById('rehearsalJoinFields').hidden=!rehearsalState.vk;
- document.getElementById('rehearsalJoinHint').textContent=rehearsalState.vk?'Введи код клуба, чтобы увидеть имена и записаться.':'Войди через ВК, чтобы открыть расписание участников клуба.';
+function renderRehearsalSettings(){
  const settings=document.getElementById('rehearsalSettings');
- settings.hidden=!(isAdmin&&typeof rehearsalState.hasInvite==='boolean');
- if(settings.hidden){settings.dataset.dirty='';settings.reset();delete document.getElementById('rehearsalNewInvite').dataset.pending;document.getElementById('rehearsalSettingsStatus').textContent='';return}
- if(!settings.dataset.dirty){
-  document.getElementById('rehearsalEnabled').checked=rehearsalsActive();
- }
-}
-async function joinRehearsals(event){
- event.preventDefault();const input=document.getElementById('rehearsalInvite');
- if(await mutate('rehearsal_join',{invite:input.value.trim()}))input.value='';
-}
-function generateRehearsalInvite(){
- const invite=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
- const input=document.getElementById('rehearsalNewInvite');input.value=invite;input.dataset.pending='true';
- document.getElementById('rehearsalSettings').dataset.dirty='true';
- document.getElementById('rehearsalSettingsStatus').textContent='Новый код начнёт действовать после сохранения. Уже вступившим участникам код повторно не нужен.';
+ settings.hidden=!(isAdmin&&typeof rehearsalState.enabled==='boolean');
+ if(settings.hidden){delete settings.dataset.dirty;settings.reset();document.getElementById('rehearsalSettingsStatus').textContent='';return}
+ if(!settings.dataset.dirty)document.getElementById('rehearsalEnabled').checked=rehearsalsActive();
 }
 async function saveRehearsalSettings(event){
- event.preventDefault();const form=event.currentTarget,invite=document.getElementById('rehearsalNewInvite');
- const payload={enabled:document.getElementById('rehearsalEnabled').checked,...(invite.dataset.pending?{invite:invite.value}:{})};
- if(await mutate('rehearsal_config',payload)){
-  delete form.dataset.dirty;delete invite.dataset.pending;
-  document.getElementById('rehearsalSettingsStatus').textContent='Настройки сохранены.'+(invite.value?' Код можно передать участникам клуба.':'');
-  renderRehearsalAccess();
+ event.preventDefault();const form=event.currentTarget;
+ if(await mutate('rehearsal_config',{enabled:document.getElementById('rehearsalEnabled').checked})){
+  delete form.dataset.dirty;
+  document.getElementById('rehearsalSettingsStatus').textContent='Настройки сохранены.';
+  renderRehearsalSettings();
  }
 }
